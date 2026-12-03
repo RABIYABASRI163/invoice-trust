@@ -1,0 +1,7 @@
+data/ledger.db
+data/uploads/
+__pycache__/
+.venv/
+.env
+*.pyc
+.pytest_cache/

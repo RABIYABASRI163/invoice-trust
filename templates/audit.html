@@ -1,0 +1,5 @@
+{% extends "base.html" %}
+{% block body %}<section class="card"><h1>Audit log</h1>
+<table><thead><tr><th>When</th><th>Invoice</th><th>Action</th><th>Detail</th></tr></thead><tbody>
+{% for a in rows %}<tr><td>{{ a.ts }}</td><td><a href="{{ url_for('invoice', iid=a.invoice_id) }}">#{{ a.invoice_id }}</a> {{ a.filename }}</td><td>{{ a.action }}</td><td>{{ a.detail }}</td></tr>{% endfor %}
+</tbody></table></section>{% endblock %}

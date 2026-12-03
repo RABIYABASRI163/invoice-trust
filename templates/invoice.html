@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Invoice #{{ r.id }}{% endblock %}
+{% block body %}
+{% if request.args.get('msg') %}<div class="banner err" role="alert">{{ request.args.get('msg') }}</div>{% endif %}
+{% if r.mode == 'demo' %}<div class="banner demo"><strong>DEMO MODE</strong> - values come from pre-recorded fixtures, not live AI.</div>{% endif %}
+<div class="verdict {{ r.status }}">
+  <div class="big">{{ {'green':'SAFE','amber':'CHECK','red':'STOP'}[r.status] }} &middot; {{ title }}</div>
+  <div>{{ sub }}</div>
+  {% if r.decision != 'pending' %}<div class="decided">Decision recorded: <strong>{{ r.decision }}</strong>{% if r.decision_note %} - {{ r.decision_note }}{% endif %}</div>{% endif %}
+</div>
+<div class="grid">
+<section class="card doc"><h2>Original document</h2>
+{% if is_image %}<img src="{{ url_for('file', iid=r.id) }}" alt="Uploaded invoice">
+{% else %}<object data="{{ url_for('file', iid=r.id) }}" type="application/pdf" width="100%" height="720"><p>Your browser cannot show PDFs inline. <a href="{{ url_for('file', iid=r.id) }}" target="_blank">Open the original</a>.</p></object>{% endif %}
+<p class="muted"><a href="{{ url_for('file', iid=r.id) }}" target="_blank">Open original in a new tab</a></p></section>
+<section>
+<form method="post" action="{{ url_for('decide', iid=r.id) }}">
+<div class="card"><h2>Why this verdict</h2>
+{% if findings %}<ul class="findings">{% for f in findings %}
+<li class="f {{ f.severity }}"><span class="tag">{{ {'block':'STOP','review':'CHECK','info':'FYI'}[f.severity] }}</span> {{ f.message }}
+{% if f.severity == 'review' and r.decision == 'pending' %}<label class="ack"><input type="checkbox" name="ack" value="{{ f.code }}|{{ f.field }}"> I checked this</label>{% endif %}</li>{% endfor %}</ul>
+{% else %}<p>No problems found by any check.</p>{% endif %}</div>
+<div class="card"><h2>Extracted fields <span class="muted">(edit anything that is wrong - checks re-run)</span></h2>
+<table class="fields">
+{% for k in editable %}<tr class="{{ 'flag' if k in flagged }}"><th><label for="{{ k }}">{{ k.replace('_',' ') }}</label>{% if k in flagged %} <span class="tag small">CHECK</span>{% endif %}</th>
+<td><input id="{{ k }}" name="{{ k }}" value="{{ (ex.get(k)|money) if k in ('subtotal','tax_total','total') else (ex.get(k) if ex.get(k) is not none else '') }}" {{ 'readonly' if r.decision not in ('pending','query') }}>
+{% if ex.get('evidence', {}).get(k) %}<div class="quote">"{{ ex['evidence'][k] }}"</div>{% endif %}</td></tr>{% endfor %}
+</table>
+<h3>Line items</h3>
+<table><thead><tr><th>Description</th><th>Qty</th><th>Unit</th><th>Amount</th></tr></thead><tbody>
+{% for it in ex.get('line_items', []) %}<tr><td>{{ it.description }}</td><td>{{ it.quantity }}</td><td>{{ it.unit_price|money }}</td><td>{{ it.amount|money }}</td></tr>{% else %}<tr><td colspan="4" class="muted">none read</td></tr>{% endfor %}</tbody></table>
+{% if ex.get('document_notes') %}<p class="muted">Document notes from the AI: {{ ex.document_notes }}</p>{% endif %}
+</div>
+{% if r.decision in ('pending','query') %}
+<div class="card"><h2>Decision</h2>
+<label for="note">Note (required for reject / query / override)</label>
+<textarea id="note" name="note" rows="2"></textarea>
+{% if r.status == 'red' %}<label class="ack"><input type="checkbox" name="override_confirm" value="1"> I understand there is a STOP finding and have verified this invoice another way</label>{% endif %}
+<div class="row">
+<button class="btn {{ 'primary' if r.status != 'red' else 'danger' }}" name="action" value="approve">{{ 'Approve' if r.status != 'red' else 'Override and approve' }}</button>
+<button class="btn" name="action" value="query">Send back / query supplier</button>
+<button class="btn" name="action" value="reject">Reject</button></div></div>
+{% endif %}
+</form>
+<div class="card"><h2>History</h2><ul>{% for a in audit %}<li>{{ a.ts }} - <strong>{{ a.action }}</strong> {{ a.detail }}</li>{% endfor %}</ul></div>
+</section></div>
+{% endblock %}
